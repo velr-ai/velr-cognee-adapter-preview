@@ -9,6 +9,22 @@ Velr adapter package for Cognee. It provides:
 
 ## Installation
 
+Preview install from GitHub:
+
+```bash
+pip install "git+https://github.com/YOUR_ORG/cognee-velr-adapter-preview.git"
+```
+
+Local editable install from this checkout:
+
+```bash
+git clone https://github.com/YOUR_ORG/cognee-velr-adapter-preview.git
+cd cognee-velr-adapter-preview
+pip install -e ".[dev]"
+```
+
+Future community package install:
+
 ```bash
 pip install cognee-community-hybrid-adapter-velr
 ```
@@ -116,9 +132,30 @@ If native full-text is unavailable, Cognee falls back to its in-memory BM25 retr
 ## Development
 
 ```bash
-cd packages/hybrid/velr
 python -m pytest tests -q
 python -m ruff check .
 ```
 
 Some tests require the `velr` Python package and are skipped when it is not installed.
+
+## Benchmarks
+
+Preview-only adapter benchmarks live in `benchmarks/`.
+
+Run a small raw graph adapter benchmark:
+
+```bash
+python benchmarks/graph_adapter_benchmark.py --nodes 1000 --fanout 3 --read-repeats 3
+```
+
+Run a larger benchmark and write JSON output:
+
+```bash
+python benchmarks/graph_adapter_benchmark.py \
+  --nodes 10000 \
+  --fanout 4 \
+  --read-repeats 5 \
+  --json-output /tmp/cognee_velr_graph_bench.json
+```
+
+See `benchmarks/README.md` for the measured operations and benchmarking notes.
