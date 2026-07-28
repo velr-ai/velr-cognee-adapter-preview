@@ -44,7 +44,7 @@ python -m ruff format .
 External testers can install a public GitHub preview repo with:
 
 ```bash
-pip install "git+https://github.com/YOUR_ORG/cognee-velr-adapter-preview.git"
+pip install "git+https://github.com/velr-ai/velr-cognee-adapter-preview.git"
 ```
 
 Use a Python version supported by Cognee and this package. Python 3.12 or 3.13

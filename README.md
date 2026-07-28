@@ -1,25 +1,34 @@
-# Cognee Community Velr Hybrid Adapter
+# Velr Cognee Adapter Preview
 
-Velr adapter package for Cognee. It provides:
+Preview package for the Velr hybrid adapter for Cognee. It provides:
 
 - `GraphDBInterface` support through Velr Cypher
 - `VectorDBInterface` support through Velr vector indexes
 - native BM25/full-text search through `vector_engine.fulltext_search`
 - optional per-dataset graph/vector database handlers that share one Velr DB file
 
+## Status
+
+This repository is a standalone public preview for testing the Velr Cognee
+adapter before the upstream `cognee-community` package is accepted. The adapter
+implementation mirrors the Velr community adapter package, while this repository
+keeps preview-only packaging, tester documentation, and benchmarks.
+
+The code in this repository is MIT licensed. See `LICENSE`.
+
 ## Installation
 
 Preview install from GitHub:
 
 ```bash
-pip install "git+https://github.com/YOUR_ORG/cognee-velr-adapter-preview.git"
+pip install "git+https://github.com/velr-ai/velr-cognee-adapter-preview.git"
 ```
 
 Local editable install from this checkout:
 
 ```bash
-git clone https://github.com/YOUR_ORG/cognee-velr-adapter-preview.git
-cd cognee-velr-adapter-preview
+git clone https://github.com/velr-ai/velr-cognee-adapter-preview.git
+cd velr-cognee-adapter-preview
 pip install -e ".[dev]"
 ```
 
@@ -138,6 +147,12 @@ python -m ruff check .
 
 Some tests require the `velr` Python package and are skipped when it is not installed.
 
+Run the local example after installing the package:
+
+```bash
+python examples/example.py
+```
+
 ## Benchmarks
 
 Preview-only adapter benchmarks live in `benchmarks/`.
@@ -159,3 +174,7 @@ python benchmarks/graph_adapter_benchmark.py \
 ```
 
 See `benchmarks/README.md` for the measured operations and benchmarking notes.
+
+## License
+
+This preview repository is licensed under the MIT License. See `LICENSE`.

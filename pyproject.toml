@@ -3,22 +3,23 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cognee-community-hybrid-adapter-velr"
+name = "velr-cognee-adapter-preview"
 version = "0.1.0"
-description = "Velr hybrid graph, vector, and full-text adapter for Cognee"
+description = "Preview Velr hybrid graph, vector, and full-text adapter for Cognee"
 readme = "README.md"
 requires-python = ">=3.12,<=3.13"
-license = "Apache-2.0"
+license = "MIT"
 authors = [
-    {name = "Cognee Community", email = "community@cognee.ai"},
+    {name = "Velr AI", email = "oss@velr.ai"},
 ]
 maintainers = [
-    {name = "Cognee Community", email = "community@cognee.ai"},
+    {name = "Velr AI", email = "oss@velr.ai"},
 ]
 keywords = ["cognee", "velr", "graph", "vector", "bm25", "full-text", "ai", "memory"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -43,11 +44,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/topoteretes/cognee-community"
-Repository = "https://github.com/topoteretes/cognee-community"
-Issues = "https://github.com/topoteretes/cognee-community/issues"
+Homepage = "https://github.com/velr-ai/velr-cognee-adapter-preview"
+Repository = "https://github.com/velr-ai/velr-cognee-adapter-preview"
+Issues = "https://github.com/velr-ai/velr-cognee-adapter-preview/issues"
 Documentation = "https://docs.cognee.ai"
-README = "https://github.com/topoteretes/cognee-community/blob/main/packages/hybrid/velr/README.md"
+README = "https://github.com/velr-ai/velr-cognee-adapter-preview/blob/main/README.md"
 
 [tool.setuptools.packages.find]
 include = ["cognee_community_hybrid_adapter_velr*"]
