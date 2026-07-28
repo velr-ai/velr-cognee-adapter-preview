@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cognee-community-hybrid-adapter-velr"
+version = "0.1.0"
+description = "Velr hybrid graph, vector, and full-text adapter for Cognee"
+readme = "README.md"
+requires-python = ">=3.12,<=3.13"
+license = "Apache-2.0"
+authors = [
+    {name = "Cognee Community", email = "community@cognee.ai"},
+]
+maintainers = [
+    {name = "Cognee Community", email = "community@cognee.ai"},
+]
+keywords = ["cognee", "velr", "graph", "vector", "bm25", "full-text", "ai", "memory"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "cognee>=1.1.0,<2.0.0",
+    "pyarrow>=15",
+    "velr>=0.2.42,<0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "build>=1.0.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.5.0",
+    "twine>=5.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/topoteretes/cognee-community"
+Repository = "https://github.com/topoteretes/cognee-community"
+Issues = "https://github.com/topoteretes/cognee-community/issues"
+Documentation = "https://docs.cognee.ai"
+README = "https://github.com/topoteretes/cognee-community/blob/main/packages/hybrid/velr/README.md"
+
+[tool.setuptools.packages.find]
+include = ["cognee_community_hybrid_adapter_velr*"]
+exclude = ["examples*", "tests*"]
