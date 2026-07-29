@@ -278,8 +278,6 @@ production service, validate these operational details in your own deployment:
 - Validate multi-process and multi-worker concurrency for your service shape.
 - Pin Python, Cognee, and Velr versions for tester reproducibility. This preview
   targets Python 3.12/3.13, `cognee>=1.1.0,<2.0.0`, and `velr>=0.2.42,<0.3`.
-- Keep secrets in environment variables or your secret manager. Do not commit
-  `.env` files, generated Cognee roots, logs, local DBs, or build artifacts.
 
 ## License
 
