@@ -9,10 +9,11 @@ Preview package for the Velr hybrid adapter for Cognee. It provides:
 
 ## Status
 
-This repository is a standalone public preview for testing the Velr Cognee
-adapter before the upstream `cognee-community` package is accepted. The adapter
-implementation mirrors the Velr community adapter package, while this repository
-keeps preview-only packaging, tester documentation, and benchmarks.
+This repository is a standalone public preview for early testing of the Velr
+Cognee adapter while the upstream `cognee-community` contribution is prepared.
+The adapter implementation mirrors the Velr community adapter package, while
+this repository keeps preview-only packaging, tester documentation, and
+benchmarks.
 
 The code in this repository is MIT licensed. See `LICENSE`.
 
