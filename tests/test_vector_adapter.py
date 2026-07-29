@@ -79,3 +79,59 @@ async def test_velr_vector_search_fulltext_and_retrieve(tmp_path):
     assert fulltext_results[0][1] > 0
 
     await adapter.close()
+
+
+@pytest.mark.asyncio
+async def test_velr_vector_remove_belongs_to_set_tags_updates_and_deletes(tmp_path):
+    adapter = VelrVectorAdapter(
+        url=str(tmp_path / f"{uuid4()}.velr.db"),
+        api_key=None,
+        embedding_engine=FakeEmbeddingEngine(),
+    )
+    collection = "DocumentChunk_text"
+    shared_id = str(uuid4())
+    only_a_id = str(uuid4())
+
+    await adapter.create_collection(collection, IndexSchema)
+    await adapter.create_data_points(
+        collection,
+        [
+            IndexSchema(
+                id=shared_id,
+                text="Velr shared chunk",
+                belongs_to_set=["DatasetA", "DatasetB"],
+            ),
+            IndexSchema(
+                id=only_a_id,
+                text="Velr only chunk",
+                belongs_to_set=["DatasetA"],
+            ),
+        ],
+    )
+
+    await adapter.remove_belongs_to_set_tags(["DatasetA"])
+
+    retrieved = await adapter.retrieve(collection, [shared_id, only_a_id])
+    retrieved_by_id = {str(result.id): result for result in retrieved}
+    assert retrieved_by_id[shared_id].payload["belongs_to_set"] == ["DatasetB"]
+    assert only_a_id not in retrieved_by_id
+
+    dataset_b_results = await adapter.search(
+        collection,
+        query_text="velr",
+        limit=5,
+        include_payload=True,
+        node_name=["DatasetB"],
+    )
+    assert {str(result.id) for result in dataset_b_results} == {shared_id}
+
+    dataset_a_results = await adapter.search(
+        collection,
+        query_text="velr",
+        limit=5,
+        include_payload=True,
+        node_name=["DatasetA"],
+    )
+    assert dataset_a_results == []
+
+    await adapter.close()

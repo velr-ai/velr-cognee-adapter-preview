@@ -6,11 +6,13 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_velr_dataset_handlers_create_shared_file(tmp_path, monkeypatch):
+    from cognee_community_hybrid_adapter_velr import (
+        graph_dataset_handler,
+        vector_dataset_handler,
+    )
     from cognee_community_hybrid_adapter_velr.graph_dataset_handler import (
         VelrDatasetDatabaseHandler,
     )
-    from cognee_community_hybrid_adapter_velr import graph_dataset_handler
-    from cognee_community_hybrid_adapter_velr import vector_dataset_handler
     from cognee_community_hybrid_adapter_velr.vector_dataset_handler import (
         VelrVectorDatasetDatabaseHandler,
     )
@@ -51,8 +53,10 @@ async def test_velr_dataset_handlers_create_shared_file(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_velr_dataset_delete_removes_sidecars(tmp_path, monkeypatch):
-    from cognee_community_hybrid_adapter_velr import graph_dataset_handler
-    from cognee_community_hybrid_adapter_velr import vector_dataset_handler
+    from cognee_community_hybrid_adapter_velr import (
+        graph_dataset_handler,
+        vector_dataset_handler,
+    )
 
     owner_id = uuid4()
     db_name = "dataset.velr.db"

@@ -283,7 +283,7 @@ class VelrVectorAdapter(VectorDBInterface):
 
         if texts:
             embedded = asyncio.run(self.embedding_engine.embed_text(texts))
-            for index, vector in zip(text_positions, embedded):
+            for index, vector in zip(text_positions, embedded, strict=False):
                 outputs[index] = [float(value) for value in vector]
 
         return [vector or [] for vector in outputs]
@@ -295,7 +295,7 @@ class VelrVectorAdapter(VectorDBInterface):
             raise ValueError(
                 f"Embedding engine returned {len(vectors)} vectors for {len(rows)} data points"
             )
-        for row, vector in zip(rows, vectors):
+        for row, vector in zip(rows, vectors, strict=True):
             embedding = [float(value) for value in vector]
             if len(embedding) != dimensions:
                 raise ValueError(
@@ -340,6 +340,32 @@ class VelrVectorAdapter(VectorDBInterface):
             db = self._get_db()
             with db.begin_tx() as tx:
                 for logical_name, table in batches:
+                    tx.bind_arrow(logical_name, table)
+                    for statement in statements:
+                        tx.run(statement.format(logical_name=logical_name))
+                tx.commit()
+
+        await self._execute_serialized(run_sync)
+
+    async def _run_bound_batch_groups(
+        self,
+        groups: List[tuple[List[Dict[str, Any]], str, List[str]]],
+    ) -> None:
+        batches = []
+        for group_index, (rows, logical_prefix, statements) in enumerate(groups):
+            for index, batch in enumerate(self._chunks(rows, self.write_batch_size)):
+                batches.append(
+                    (
+                        f"{logical_prefix}_{group_index}_{index}",
+                        _rows_to_arrow_table(batch),
+                        statements,
+                    )
+                )
+
+        def run_sync() -> None:
+            db = self._get_db()
+            with db.begin_tx() as tx:
+                for logical_name, table, statements in batches:
                     tx.bind_arrow(logical_name, table)
                     for statement in statements:
                         tx.run(statement.format(logical_name=logical_name))
@@ -474,7 +500,7 @@ class VelrVectorAdapter(VectorDBInterface):
         else:
             payload = _serialize_data(dict(data_point))
         payload = dict(payload)
-        point_id = str(payload.get("id") or getattr(data_point, "id"))
+        point_id = str(payload.get("id") or data_point.id)
         text = DataPoint.get_embeddable_data(data_point)
         if text is None:
             text = ""
@@ -953,42 +979,47 @@ class VelrVectorAdapter(VectorDBInterface):
                     {key: value for key, value in row.items() if key != "belongs_to_set"}
                     for row in updates
                 ]
-                await self._run_bound_batches(
-                    update_rows,
-                    "_cognee_vector_detag",
-                    [
-                        f"""
-                        UNWIND BIND('{{logical_name}}') AS row
-                        MATCH (point:{point_label} {{{{id: row.id}}}})
-                        SET point.belongs_to_set_json = row.belongs_to_set_json,
-                            point.payload = row.payload
-                        """,
-                        f"""
-                        UNWIND BIND('{{logical_name}}') AS row
-                        MATCH (point:{point_label} {{{{id: row.id}}}})
-                            -[rel:belongs_to_set]->(:VectorNodeSet)
-                        DELETE rel
-                        """,
-                    ],
-                )
                 tag_rows = [
                     {"id": row["id"], "tag": tag}
                     for row in updates
                     for tag in row.get("belongs_to_set", [])
                 ]
-                if tag_rows:
-                    await self._run_bound_batches(
-                        tag_rows,
-                        "_cognee_vector_detag_tags",
+                groups = [
+                    (
+                        update_rows,
+                        "_cognee_vector_detag",
                         [
                             f"""
                             UNWIND BIND('{{logical_name}}') AS row
                             MATCH (point:{point_label} {{{{id: row.id}}}})
-                            MERGE (node_set:VectorNodeSet {{{{name: row.tag}}}})
-                            MERGE (point)-[:belongs_to_set]->(node_set)
+                            SET point.belongs_to_set_json = row.belongs_to_set_json,
+                                point.payload = row.payload
+                            """,
+                            f"""
+                            UNWIND BIND('{{logical_name}}') AS row
+                            MATCH (point:{point_label} {{{{id: row.id}}}})
+                                -[rel:belongs_to_set]->(:VectorNodeSet)
+                            DELETE rel
                             """,
                         ],
                     )
+                ]
+                if tag_rows:
+                    groups.append(
+                        (
+                            tag_rows,
+                            "_cognee_vector_detag_tags",
+                            [
+                                f"""
+                                UNWIND BIND('{{logical_name}}') AS row
+                                MATCH (point:{point_label} {{{{id: row.id}}}})
+                                MERGE (node_set:VectorNodeSet {{{{name: row.tag}}}})
+                                MERGE (point)-[:belongs_to_set]->(node_set)
+                                """,
+                            ],
+                        )
+                    )
+                await self._run_bound_batch_groups(groups)
         return None
 
     async def prune(self):

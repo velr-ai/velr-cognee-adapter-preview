@@ -34,6 +34,7 @@ DEFAULT_EDGE_WRITE_BATCH_SIZE = 1000
 FALLBACK_WRITE_BATCH_SIZE = 32
 FALLBACK_EDGE_WRITE_BATCH_SIZE = 8
 GENERIC_RELATIONSHIP_TYPE = "EDGE"
+BELONGS_TO_SET_PROPERTY = "belongs_to_set"
 
 
 def _normalize_param(value: Any) -> Any:
@@ -70,6 +71,30 @@ def _json_object(raw: Any) -> Dict[str, Any]:
 
 def _now_ms() -> int:
     return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def _belongs_to_set_tags(value: Any) -> List[str]:
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple, set)):
+        values = value
+    else:
+        values = [value]
+    return [str(item) for item in values if item is not None and str(item)]
+
+
+def _merge_belongs_to_set_values(*values: Any) -> Tuple[bool, List[str]]:
+    merged = []
+    seen = set()
+    was_present = False
+    for value in values:
+        if value is not None:
+            was_present = True
+        for tag in _belongs_to_set_tags(value):
+            if tag not in seen:
+                seen.add(tag)
+                merged.append(tag)
+    return was_present, merged
 
 
 class VelrAdapter(GraphDBInterface):
@@ -346,6 +371,69 @@ class VelrAdapter(GraphDBInterface):
             "created_at": now,
             "updated_at": now,
         }
+
+    @classmethod
+    def _merge_duplicate_node_rows(cls, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        merged_by_id: Dict[str, Dict[str, Any]] = {}
+        for row in rows:
+            row = dict(row)
+            node_id = str(row["id"])
+            properties = _json_object(row.get("properties"))
+            existing = merged_by_id.get(node_id)
+            if existing is not None:
+                existing_properties = _json_object(existing.get("properties"))
+                has_tags, tags = _merge_belongs_to_set_values(
+                    existing_properties.get(BELONGS_TO_SET_PROPERTY),
+                    properties.get(BELONGS_TO_SET_PROPERTY),
+                )
+                if has_tags:
+                    properties[BELONGS_TO_SET_PROPERTY] = tags
+            row["properties"] = json.dumps(properties, cls=JSONEncoder)
+            merged_by_id[node_id] = row
+        return list(merged_by_id.values())
+
+    async def _merge_existing_node_belongs_to_set(
+        self,
+        rows: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        if not rows:
+            return rows
+
+        existing_rows = await self._collect_rows(
+            """
+            MATCH (n:Node)
+            WHERE n.id IN $ids
+            RETURN n.id, n.properties
+            """,
+            {"ids": [row["id"] for row in rows]},
+            columns=(1,),
+        )
+        existing_properties_by_id = {
+            str(row[0]): _json_object(row[1])
+            for row in existing_rows
+            if row and len(row) >= 2 and row[0]
+        }
+        if not existing_properties_by_id:
+            return rows
+
+        merged_rows = []
+        for row in rows:
+            row = dict(row)
+            existing_properties = existing_properties_by_id.get(str(row["id"]))
+            if existing_properties is None:
+                merged_rows.append(row)
+                continue
+
+            properties = _json_object(row.get("properties"))
+            has_tags, tags = _merge_belongs_to_set_values(
+                existing_properties.get(BELONGS_TO_SET_PROPERTY),
+                properties.get(BELONGS_TO_SET_PROPERTY),
+            )
+            if has_tags:
+                properties[BELONGS_TO_SET_PROPERTY] = tags
+                row["properties"] = json.dumps(properties, cls=JSONEncoder)
+            merged_rows.append(row)
+        return merged_rows
 
     @staticmethod
     def _parse_node(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -684,7 +772,8 @@ class VelrAdapter(GraphDBInterface):
         if not nodes:
             return
 
-        rows = [self._node_to_row(node) for node in nodes]
+        rows = self._merge_duplicate_node_rows([self._node_to_row(node) for node in nodes])
+        rows = await self._merge_existing_node_belongs_to_set(rows)
         try:
             await self._run_bound_batches(
                 rows,
@@ -728,6 +817,78 @@ class VelrAdapter(GraphDBInterface):
             """,
             {"ids": [str(node_id) for node_id in node_ids]},
         )
+
+    async def remove_belongs_to_set_tags(
+        self,
+        tags: List[str],
+        node_ids: Optional[List[str]] = None,
+    ) -> None:
+        if not tags:
+            return None
+        if node_ids is not None and not node_ids:
+            return None
+
+        tag_set = {str(tag) for tag in tags}
+        params: Dict[str, Any] = {}
+        where_clause = ""
+        if node_ids is not None:
+            params["ids"] = [str(node_id) for node_id in node_ids]
+            where_clause = "WHERE n.id IN $ids"
+
+        rows = await self._collect_rows(
+            f"""
+            MATCH (n:Node)
+            {where_clause}
+            RETURN n.id, n.properties
+            """,
+            params,
+            columns=(1,),
+        )
+
+        statements: List[Tuple[str, Optional[dict]]] = []
+        for row in rows:
+            if not row or len(row) < 2 or not row[0]:
+                continue
+            properties = _json_object(row[1])
+            current = _belongs_to_set_tags(properties.get(BELONGS_TO_SET_PROPERTY))
+            if not any(tag in tag_set for tag in current):
+                continue
+            properties[BELONGS_TO_SET_PROPERTY] = [
+                tag for tag in current if tag not in tag_set
+            ]
+            statements.append(
+                (
+                    """
+                    MATCH (n:Node)
+                    WHERE n.id = $id
+                    SET n.properties = $properties
+                    """,
+                    {
+                        "id": str(row[0]),
+                        "properties": json.dumps(properties, cls=JSONEncoder),
+                    },
+                )
+            )
+
+        relationship_type = self._relationship_type_pattern(BELONGS_TO_SET_PROPERTY)
+        edge_conditions = ["node_set.name IN $tags"]
+        edge_params: Dict[str, Any] = {"tags": sorted(tag_set)}
+        if node_ids is not None:
+            edge_conditions.append("node.id IN $ids")
+            edge_params["ids"] = [str(node_id) for node_id in node_ids]
+        statements.append(
+            (
+                f"""
+                MATCH (node:Node)-[r:{relationship_type}]->(node_set:Node)
+                WHERE {" AND ".join(edge_conditions)}
+                DELETE r
+                """,
+                edge_params,
+            )
+        )
+
+        await self._run_in_tx(statements)
+        return None
 
     async def get_node(self, node_id: str) -> Optional[NodeData]:
         rows = await self.query(

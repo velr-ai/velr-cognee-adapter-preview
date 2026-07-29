@@ -2,6 +2,7 @@ import os
 
 
 def test_registers_velr_adapters():
+    import cognee_community_hybrid_adapter_velr.register  # noqa: F401
     from cognee.infrastructure.databases.dataset_database_handler import (
         supported_dataset_database_handlers,
     )
@@ -11,8 +12,6 @@ def test_registers_velr_adapters():
     from cognee.infrastructure.databases.vector.supported_databases import (
         supported_databases as vector_databases,
     )
-
-    import cognee_community_hybrid_adapter_velr.register  # noqa: F401
     from cognee_community_hybrid_adapter_velr.graph_adapter import VelrAdapter
     from cognee_community_hybrid_adapter_velr.graph_dataset_handler import (
         VelrDatasetDatabaseHandler,
@@ -34,7 +33,6 @@ def test_registers_velr_adapters():
 
 def test_configure_velr_sets_shared_graph_vector_config(tmp_path, monkeypatch):
     from cognee import config
-
     from cognee_community_hybrid_adapter_velr import configure_velr
 
     calls = {}
@@ -89,7 +87,6 @@ def test_configure_velr_accepts_custom_database_path_and_preserves_access_contro
     monkeypatch,
 ):
     from cognee import config
-
     from cognee_community_hybrid_adapter_velr import configure_velr
 
     calls = {}

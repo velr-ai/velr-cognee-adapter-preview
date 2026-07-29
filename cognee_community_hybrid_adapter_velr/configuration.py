@@ -23,9 +23,8 @@ def configure_velr(
 ) -> VelrCogneeConfig:
     """Register Velr and configure Cognee to use one shared Velr database."""
 
-    from cognee import config
-
     import cognee_community_hybrid_adapter_velr.register  # noqa: F401
+    from cognee import config
 
     system_root_path = _resolve_path(system_root)
     data_root_path = _resolve_path(data_root)

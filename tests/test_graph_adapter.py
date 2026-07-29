@@ -54,6 +54,49 @@ async def test_velr_graph_roundtrip(tmp_path):
     await adapter.close()
 
 
+@pytest.mark.asyncio
+async def test_velr_graph_merges_and_removes_belongs_to_set_tags(tmp_path):
+    adapter = VelrAdapter(db_path=str(tmp_path / "graph-tags.velr.db"))
+
+    await adapter.add_node(
+        "shared",
+        {"name": "Shared", "type": "Thing", "belongs_to_set": ["DatasetA"]},
+    )
+    await adapter.add_node(
+        "shared",
+        {"name": "Shared", "type": "Thing", "belongs_to_set": ["DatasetB"]},
+    )
+    await adapter.add_node(
+        "only-a",
+        {"name": "Only A", "type": "Thing", "belongs_to_set": ["DatasetA"]},
+    )
+    await adapter.add_node("set-a", {"name": "DatasetA", "type": "NodeSet"})
+    await adapter.add_node("set-b", {"name": "DatasetB", "type": "NodeSet"})
+    await adapter.add_edge("shared", "set-a", "belongs_to_set", {})
+    await adapter.add_edge("shared", "set-b", "belongs_to_set", {})
+    await adapter.add_edge("only-a", "set-a", "belongs_to_set", {})
+
+    shared = await adapter.get_node("shared")
+    assert shared["belongs_to_set"] == ["DatasetA", "DatasetB"]
+
+    await adapter.remove_belongs_to_set_tags(["DatasetA"], node_ids=["shared"])
+
+    shared = await adapter.get_node("shared")
+    only_a = await adapter.get_node("only-a")
+    assert shared["belongs_to_set"] == ["DatasetB"]
+    assert only_a["belongs_to_set"] == ["DatasetA"]
+    assert await adapter.has_edge("shared", "set-a", "belongs_to_set") is False
+    assert await adapter.has_edge("shared", "set-b", "belongs_to_set") is True
+    assert await adapter.has_edge("only-a", "set-a", "belongs_to_set") is True
+
+    await adapter.remove_belongs_to_set_tags(["DatasetA"])
+
+    only_a = await adapter.get_node("only-a")
+    assert only_a["belongs_to_set"] == []
+    assert await adapter.has_edge("only-a", "set-a", "belongs_to_set") is False
+    await adapter.close()
+
+
 def test_velr_graph_registered_constructor_defaults_to_local_file(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "cognee.base_config.get_base_config",
