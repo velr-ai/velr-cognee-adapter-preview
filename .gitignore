@@ -3,11 +3,19 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.env
+.env.*
+!.env.example
+*.log
 build/
 dist/
 *.egg-info/
 
+.cognee_data/
+.cognee_system/
 examples/.cognee_data/
 examples/.cognee_system/
+*.db
+*.db-*
 *.velr-vector/
 *.velr-fts/

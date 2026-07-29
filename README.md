@@ -16,6 +16,8 @@ keeps preview-only packaging, tester documentation, and benchmarks.
 
 The code in this repository is MIT licensed. See `LICENSE`.
 
+Current preview release: `v0.1.0`. See `CHANGELOG.md` for release notes.
+
 ## Getting Started
 
 Use Python 3.12 or 3.13. The first example runs locally and does not require
@@ -145,6 +147,10 @@ chunks = await cognee.search(
 )
 ```
 
+`LLM_API_KEY` may also come from your existing `OPENAI_API_KEY` environment
+variable. The E2E test below uses `LLM_API_KEY` first, then falls back to
+`OPENAI_API_KEY`.
+
 If you prefer local embeddings, install Cognee's FastEmbed extra and configure
 the embedding provider separately:
 
@@ -213,9 +219,20 @@ If native full-text is unavailable, Cognee falls back to its in-memory BM25 retr
 ```bash
 python -m pytest tests -q
 python -m ruff check .
+python -m build
+python -m twine check dist/*
 ```
 
 Some tests require the `velr` Python package and are skipped when it is not installed.
+The full Cognee ingestion test is intentionally opt-in because it calls OpenAI:
+
+```bash
+export OPENAI_API_KEY=...
+COGNEE_VELR_RUN_E2E=1 python -m pytest tests/test_cognee_ingestion_e2e.py -q
+```
+
+The E2E reads the API key from `LLM_API_KEY` or `OPENAI_API_KEY`. It does not
+print the key.
 
 Run the local example after installing the package:
 
@@ -244,6 +261,25 @@ python benchmarks/graph_adapter_benchmark.py \
 ```
 
 See `benchmarks/README.md` for the measured operations and benchmarking notes.
+
+## Production Notes
+
+This repository is a preview package for external testing. Before using it in a
+production service, validate these operational details in your own deployment:
+
+- Keep the Velr DB on durable local storage. Avoid network filesystems unless
+  file locking and latency have been tested under your workload.
+- Back up the main `*.db` file and Velr sidecars together, including
+  `*.velr-vector` and `*.velr-fts`.
+- The default `configure_velr()` setting disables Cognee backend access control
+  for local preview simplicity. Pass `enable_backend_access_control=None` or
+  configure access control explicitly when integrating with an existing Cognee
+  authorization posture.
+- Validate multi-process and multi-worker concurrency for your service shape.
+- Pin Python, Cognee, and Velr versions for tester reproducibility. This preview
+  targets Python 3.12/3.13, `cognee>=1.1.0,<2.0.0`, and `velr>=0.2.42,<0.3`.
+- Keep secrets in environment variables or your secret manager. Do not commit
+  `.env` files, generated Cognee roots, logs, local DBs, or build artifacts.
 
 ## License
 

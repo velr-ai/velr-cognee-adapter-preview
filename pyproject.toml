@@ -52,3 +52,9 @@ README = "https://github.com/velr-ai/velr-cognee-adapter-preview/blob/main/READM
 [tool.setuptools.packages.find]
 include = ["cognee_community_hybrid_adapter_velr*"]
 exclude = ["examples*", "tests*"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E9", "F"]
