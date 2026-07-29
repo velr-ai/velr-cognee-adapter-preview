@@ -2,50 +2,120 @@ import asyncio
 import os
 from pathlib import Path
 
-import cognee
-from cognee import SearchType, config
-from cognee_community_hybrid_adapter_velr import register  # noqa: F401
+os.environ.setdefault("LOG_LEVEL", "ERROR")
+os.environ.setdefault("COGNEE_LOG_FILE", "false")
+
+from cognee_community_hybrid_adapter_velr import (
+    IndexSchema,
+    VelrAdapter,
+    VelrVectorAdapter,
+    configure_velr,
+)
+
+VELR_DOC_ID = "11111111-1111-4111-8111-111111111111"
+COGNEE_DOC_ID = "22222222-2222-4222-8222-222222222222"
+
+
+class DemoEmbeddingEngine:
+    def get_vector_size(self):
+        return 3
+
+    def get_batch_size(self):
+        return 100
+
+    async def embed_text(self, texts):
+        vectors = []
+        for text in texts:
+            normalized = str(text).lower()
+            if "velr" in normalized:
+                vectors.append([1.0, 0.0, 0.0])
+            elif "cognee" in normalized:
+                vectors.append([0.0, 1.0, 0.0])
+            else:
+                vectors.append([0.0, 0.0, 1.0])
+        return vectors
 
 
 async def main():
-    system_root = Path(__file__).parent / ".cognee_system"
-    data_root = Path(__file__).parent / ".cognee_data"
-    velr_db = system_root / "databases" / "cognee_graph_velr.db"
+    example_root = Path(__file__).parent
+    velr_config = configure_velr(
+        system_root=example_root / ".cognee_system",
+        data_root=example_root / ".cognee_data",
+    )
 
-    os.environ.setdefault("ENABLE_BACKEND_ACCESS_CONTROL", "false")
-
-    config.system_root_directory(str(system_root))
-    config.data_root_directory(str(data_root))
-    config.set_graph_db_config(
+    graph = VelrAdapter(db_path=str(velr_config.database_path))
+    await graph.delete_graph()
+    await graph.add_node(
+        "velr",
         {
-            "graph_database_provider": "velr",
-            "graph_database_url": str(velr_db),
-            "graph_dataset_database_handler": "velr",
-        }
+            "name": "Velr",
+            "type": "Database",
+            "description": "Embedded graph, vector, and full-text storage.",
+        },
     )
-    config.set_vector_db_config(
+    await graph.add_node(
+        "cognee",
         {
-            "vector_db_provider": "velr",
-            "vector_db_url": str(velr_db),
-            "vector_dataset_database_handler": "velr_vector",
-        }
+            "name": "Cognee",
+            "type": "Memory",
+            "description": "AI memory and knowledge graph framework.",
+        },
+    )
+    await graph.add_edge(
+        "cognee",
+        "velr",
+        "uses",
+        {"edge_text": "Cognee uses Velr as a hybrid database."},
     )
 
-    await cognee.prune.prune_data()
-    await cognee.prune.prune_system(metadata=True)
+    node = await graph.get_node("velr")
+    has_edge = await graph.has_edge("cognee", "velr", "uses")
+    await graph.close()
 
-    await cognee.add(
-        "Velr stores Cognee graph, vector, and BM25 full-text search data.",
-        "velr_notes",
+    vector = VelrVectorAdapter(
+        url=str(velr_config.database_path),
+        api_key=None,
+        embedding_engine=DemoEmbeddingEngine(),
     )
-    await cognee.cognify(["velr_notes"])
+    collection = "DocumentChunk_text"
+    await vector.create_collection(collection, IndexSchema)
+    await vector.create_data_points(
+        collection,
+        [
+            IndexSchema(
+                id=VELR_DOC_ID,
+                text="Velr stores graph, vector, and BM25 full-text data in one local file.",
+                document_name="velr-doc",
+                belongs_to_set=["getting-started"],
+            ),
+            IndexSchema(
+                id=COGNEE_DOC_ID,
+                text="Cognee builds AI memory from documents and connects facts in a graph.",
+                document_name="cognee-doc",
+                belongs_to_set=["getting-started"],
+            ),
+        ],
+    )
 
-    results = await cognee.search(
-        query_type=SearchType.CHUNKS_LEXICAL,
-        query_text="BM25 full-text",
+    vector_hits = await vector.search(
+        collection,
+        query_text="velr hybrid database",
+        limit=1,
+        include_payload=True,
     )
-    for result in results:
-        print(result)
+    fulltext_hits = await vector.fulltext_search(
+        collection,
+        "BM25 full-text",
+        limit=1,
+        include_payload=True,
+    )
+    await vector.close()
+
+    print(f"Velr node: {node['name']} ({node['type']})")
+    print(f"Cognee -> Velr edge exists: {has_edge}")
+    print(f"Vector search hit: {vector_hits[0].payload['document_name']}")
+    print(f"BM25/full-text hit: {fulltext_hits[0][0]['document_name']}")
+    print(f"Shared Velr DB: {velr_config.database_path}")
 
 
 if __name__ == "__main__":

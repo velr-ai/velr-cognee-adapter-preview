@@ -16,6 +16,40 @@ keeps preview-only packaging, tester documentation, and benchmarks.
 
 The code in this repository is MIT licensed. See `LICENSE`.
 
+## Getting Started
+
+Use Python 3.12 or 3.13. The first example runs locally and does not require
+LLM or embedding API keys.
+
+Clone the repo, create an environment, and install the preview package:
+
+```bash
+git clone https://github.com/velr-ai/velr-cognee-adapter-preview.git
+cd velr-cognee-adapter-preview
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+Run the first example:
+
+```bash
+python examples/example.py
+```
+
+Expected output:
+
+```text
+Velr node: Velr (Database)
+Cognee -> Velr edge exists: True
+Vector search hit: velr-doc
+BM25/full-text hit: velr-doc
+Shared Velr DB: .../examples/.cognee_system/databases/cognee_graph_velr.db
+```
+
+The example configures Cognee for Velr, then writes a small graph, vector
+collection, and BM25/full-text index into one shared local Velr database file.
+
 ## Installation
 
 Preview install from GitHub:
@@ -44,58 +78,84 @@ binding behavior used by Cognee's vector adapter.
 
 ## Usage
 
-Import the register module before configuring Cognee:
+For a simple local setup, configure Cognee with Velr before calling `cognee.add`
+or `cognee.cognify`:
 
 ```python
-from cognee_community_hybrid_adapter_velr import register
+from cognee_community_hybrid_adapter_velr import configure_velr
+
+configure_velr()
 ```
 
-For a simple local setup, point graph and vector storage at the same Velr database file:
+By default this registers the Velr providers, disables backend access control
+for local development, sets Cognee's roots to `.cognee_system` and
+`.cognee_data`, and points graph, vector, and full-text storage at one shared
+Velr database:
+
+```text
+.cognee_system/databases/cognee_graph_velr.db
+```
+
+You can override the paths when needed:
+
+```python
+from pathlib import Path
+
+from cognee_community_hybrid_adapter_velr import configure_velr
+
+configure_velr(
+    system_root=Path(".cognee_system"),
+    data_root=Path(".cognee_data"),
+    database_path=Path(".cognee_system/databases/cognee_graph_velr.db"),
+)
+```
+
+Then use Cognee normally. Full Cognee ingestion also needs an LLM and embedding
+provider. For the default OpenAI setup, set `LLM_API_KEY` and configure both
+Cognee model layers before `add`/`cognify`:
 
 ```python
 import os
-from pathlib import Path
 
-from cognee import config
-from cognee_community_hybrid_adapter_velr import register
-
-system_root = Path(".cognee_system").resolve()
-velr_db = system_root / "databases" / "cognee_graph_velr.db"
-
-os.environ["ENABLE_BACKEND_ACCESS_CONTROL"] = "false"
-
-config.system_root_directory(str(system_root))
-config.data_root_directory(str(Path(".cognee_data").resolve()))
-
-config.set_graph_db_config(
-    {
-        "graph_database_provider": "velr",
-        "graph_database_url": str(velr_db),
-        "graph_dataset_database_handler": "velr",
-    }
-)
-config.set_vector_db_config(
-    {
-        "vector_db_provider": "velr",
-        "vector_db_url": str(velr_db),
-        "vector_dataset_database_handler": "velr_vector",
-    }
-)
-```
-
-Then use Cognee normally:
-
-```python
 import cognee
-from cognee import SearchType
+from cognee import SearchType, config
 
-await cognee.add("Velr stores Cognee graph, vector, and BM25 search data.", "notes")
+from cognee_community_hybrid_adapter_velr import configure_velr
+
+configure_velr()
+
+config.set_llm_provider("openai")
+config.set_llm_model("openai/gpt-5-mini")
+config.set_llm_api_key(os.environ["LLM_API_KEY"])
+
+config.set_embedding_provider("openai")
+config.set_embedding_model("openai/text-embedding-3-large")
+config.set_embedding_dimensions(3072)
+config.set_embedding_api_key(os.environ["LLM_API_KEY"])
+
+await cognee.add(
+    "Velr stores Cognee graph, vector, and BM25 search data.",
+    "notes",
+)
 await cognee.cognify(["notes"])
 
 chunks = await cognee.search(
     query_type=SearchType.CHUNKS_LEXICAL,
     query_text="BM25 search",
 )
+```
+
+If you prefer local embeddings, install Cognee's FastEmbed extra and configure
+the embedding provider separately:
+
+```bash
+pip install "cognee[fastembed]"
+```
+
+```python
+config.set_embedding_provider("fastembed")
+config.set_embedding_model("BAAI/bge-small-en-v1.5")
+config.set_embedding_dimensions(384)
 ```
 
 ## Configuration
@@ -107,7 +167,17 @@ The package registers these provider names:
 - graph dataset handler: `velr`
 - vector dataset handler: `velr_vector`
 
-For simple local development with one shared Velr database:
+`configure_velr()` accepts:
+
+- `system_root`: Cognee system directory. Defaults to `.cognee_system`.
+- `data_root`: Cognee data directory. Defaults to `.cognee_data`.
+- `database_path`: shared Velr database file. Defaults to
+  `<system_root>/databases/cognee_graph_velr.db`.
+- `enable_backend_access_control`: sets `ENABLE_BACKEND_ACCESS_CONTROL` to
+  `true` or `false`. Defaults to `False`; pass `None` to leave the current
+  environment unchanged.
+
+You can also configure Cognee with environment variables:
 
 ```bash
 export ENABLE_BACKEND_ACCESS_CONTROL=false
